@@ -1,0 +1,21 @@
+
+
+
+
+Cityscapes Model Zoo
+Semantic Segmentation
+Name	Backbone	iterations	mIoU	mIoU (ms+flip)	model id	download
+Mask2Former	R50	90k	79.4	82.2	48267400_4	model_final_cc1b1f.pkl
+Mask2Former	R101	90k	80.1	81.9	48267400_13	model_final_257ce8.pkl*   
+Mask2Former	Swin-T	90k	82.1	83.0	48333144_3	model_final_2d58d4.pkl*
+Mask2Former	Swin-S	90k	82.6	83.6	48333149_3	model_final_fa26ae.pkl*
+Mask2Former	Swin-B (IN21k)	90k	83.3	84.5	48333157_3	model_final_1c6b65 
+Mask2Former	Swin-L (IN21k)	90k	83.3	84.3	48318254_5	model_final_17c1ee    
+
+Mapillary Vistas Model Zoo
+Semantic Segmentation
+Name	Backbone	iterations	mIoU	mIoU (ms+flip)	model id	download
+Mask2Former	R50	300k	57.4	59.0	49189528_1	model_final_6c66d0.pkl
+Mask2Former	Swin-L (IN21k)	300k	63.2	64.7	49189528_0	model_final_90ee2d.pkl
+
+Mask2Former (200 queries)	Swin-L (IN21k)	300k	45.5	60.8	48267065_4	model   
