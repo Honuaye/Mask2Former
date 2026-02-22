@@ -107,15 +107,97 @@ if __name__ == "__main__":
 
     demo = VisualizationDemo(cfg)
 
+    class_names = demo.metadata.get("thing_classes", []) + demo.metadata.get("stuff_classes", [])
+    sky_class_id = class_names.index("Sky") if "Sky" in class_names else -1
+    sky_mask_th = 0.4
+    # import pdb; pdb.set_trace()
+    # 定义路面类别名称（根据你的class_names列表）
+    road_class_names = [
+        'Road', 'Service Lane', 'Parking', 'Pedestrian Area', 'Bike Lane',
+        'Crosswalk - Plain', 'Lane Marking - Crosswalk', 'Lane Marking - General'
+        # 'Crosswalk - Plain', 'Curb Cut', 'Lane Marking - Crosswalk', 'Lane Marking - General'
+    ]
+    # 解析路面类别ID（索引从0开始）
+    road_class_ids = set([class_names.index(name) for name in road_class_names if name in class_names])  # 用set查询更快
+
     if args.input:
         if len(args.input) == 1:
             args.input = glob.glob(os.path.expanduser(args.input[0]))
             assert args.input, "The input path(s) was not found"
         for path in tqdm.tqdm(args.input, disable=not args.output):
-            # use PIL, to be consistent with evaluation
             img = read_image(path, format="BGR")
             start_time = time.time()
             predictions, visualized_output = demo.run_on_image(img)
+            image_name = os.path.basename(path)
+            if "sem_seg" in predictions:
+                sem_seg = predictions["sem_seg"].cpu().numpy()  # (C, H, W)：C=类别数，H/W=图像尺寸
+                # 关键：取每个像素概率最高的类别（硬分类结果）
+                pred_class_map = np.argmax(sem_seg, axis=0)  # (H, W)：每个像素值=预测类别ID
+                # 生成路面掩码：预测类别ID在road_class_ids中 → 白色（255），否则黑色（0）
+                road_mask = np.isin(pred_class_map, list(road_class_ids))
+                road_mask_image = (road_mask * 255).astype(np.uint8)
+                # 保存掩码
+                road_mask_path = os.path.join(args.output, "road_masks")
+                os.makedirs(road_mask_path, exist_ok=True)
+                prefix = image_name.rsplit('.', 1)[0]
+                cv2.imwrite(os.path.join(road_mask_path, prefix+'.png'), road_mask_image)
+
+
+    # # 解析路面类别ID（索引从0开始）
+    # road_class_ids = [class_names.index(name) for name in road_class_names if name in class_names]
+    # road_mask_th = 0.4
+
+    # if args.input:
+    #     if len(args.input) == 1:
+    #         args.input = glob.glob(os.path.expanduser(args.input[0]))
+    #         assert args.input, "The input path(s) was not found"
+    #     for path in tqdm.tqdm(args.input, disable=not args.output):
+    #         # use PIL, to be consistent with evaluation
+    #         img = read_image(path, format="BGR")
+    #         start_time = time.time()
+    #         predictions, visualized_output = demo.run_on_image(img)
+    #         image_name = os.path.basename(path)
+    #         if "sem_seg" in predictions:
+    #             sem_seg = predictions["sem_seg"].cpu().numpy()  # (C, H, W) ，C 是类别数，H、W 是图像高、宽
+    #             # 合并所有路面类别的掩码：只要任一路面类别概率>阈值，就视为路面
+    #             road_mask = np.any([sem_seg[cls_id] > road_mask_th for cls_id in road_class_ids], axis=0)
+    #             road_mask_image = (road_mask * 255).astype(np.uint8)
+    #             road_mask_path = os.path.join(args.output, "road_masks")
+    #             os.makedirs(road_mask_path, exist_ok=True)
+    #             prefix = image_name.rsplit('.', 1)[0]
+    #             cv2.imwrite(os.path.join(road_mask_path, prefix+'.png'), road_mask_image)
+    # road_class_id = class_names.index("Road") if "Road" in class_names else -1
+    # road_mask_th = 0.4
+
+    # if args.input:
+    #     if len(args.input) == 1:
+    #         args.input = glob.glob(os.path.expanduser(args.input[0]))
+    #         assert args.input, "The input path(s) was not found"
+    #     for path in tqdm.tqdm(args.input, disable=not args.output):
+    #         # use PIL, to be consistent with evaluation
+    #         img = read_image(path, format="BGR")
+    #         start_time = time.time()
+    #         predictions, visualized_output = demo.run_on_image(img)
+    #         image_name = os.path.basename(path)
+    #         if "sem_seg" in predictions:
+    #             sem_seg = predictions["sem_seg"].cpu().numpy()  # (C, H, W) ，C 是类别数，H、W 是图像高、宽
+    #             # import pdb; pdb.set_trace()
+    #             road_mask = sem_seg[road_class_id] > road_mask_th
+    #             road_mask_image = (road_mask * 255).astype(np.uint8)
+    #             road_mask_path = os.path.join(args.output, "road_masks")
+    #             os.makedirs(road_mask_path, exist_ok=True)
+    #             # import pdb; pdb.set_trace()
+    #             prefix = image_name.rsplit('.', 1)[0]
+    #             cv2.imwrite(os.path.join(road_mask_path, prefix+'.png'), road_mask_image)
+
+                sky_mask = sem_seg[sky_class_id] > sky_mask_th
+                sky_mask_image = (sky_mask * 255).astype(np.uint8)
+                sky_mask_path = os.path.join(args.output, "sky_masks")
+                os.makedirs(sky_mask_path, exist_ok=True)
+                cv2.imwrite(os.path.join(sky_mask_path, prefix+'.png'), sky_mask_image)
+            else:
+                print("模型输出中未找到 sem_seg 字段，需检查输出结构")
+
             logger.info(
                 "{}: {} in {:.2f}s".format(
                     path,
@@ -129,7 +211,9 @@ if __name__ == "__main__":
             if args.output:
                 if os.path.isdir(args.output):
                     assert os.path.isdir(args.output), args.output
-                    out_filename = os.path.join(args.output, os.path.basename(path))
+                    seg_res_path = os.path.join(args.output, "seg_res")
+                    os.makedirs(seg_res_path, exist_ok=True)
+                    out_filename = os.path.join(seg_res_path, image_name)
                 else:
                     assert len(args.input) == 1, "Please specify a directory with args.output"
                     out_filename = args.output
